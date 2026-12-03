@@ -340,8 +340,9 @@ $grid.AllowUserToAddRows = $false
 $grid.AllowUserToDeleteRows = $false
 $grid.AllowUserToResizeRows = $false
 $grid.ReadOnly = $true
-$grid.MultiSelect = $false
-$grid.SelectionMode = [System.Windows.Forms.DataGridViewSelectionMode]::FullRowSelect
+$grid.MultiSelect = $true
+$grid.ClipboardCopyMode = [System.Windows.Forms.DataGridViewClipboardCopyMode]::EnableAlwaysIncludeHeaderText
+$grid.SelectionMode = [System.Windows.Forms.DataGridViewSelectionMode]::CellSelect
 $grid.AutoSizeColumnsMode = [System.Windows.Forms.DataGridViewAutoSizeColumnsMode]::Fill
 $grid.ColumnCount = 4
 $grid.Columns[0].Name = "Identity"
@@ -382,6 +383,7 @@ $memberList.ForeColor = $script:Colors.Text
 $memberList.Font = $script:FontMono
 $memberList.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
 $memberList.HorizontalScrollbar = $true
+$memberList.SelectionMode = [System.Windows.Forms.SelectionMode]::MultiExtended
 $dfsRight.Controls.Add($memberList)
 
 # ---------------- TAB 2: AD SEARCH ----------------
@@ -580,6 +582,7 @@ $adMemberList.ForeColor = $script:Colors.Text
 $adMemberList.Font = $script:FontMono
 $adMemberList.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
 $adMemberList.HorizontalScrollbar = $true
+$adMemberList.SelectionMode = [System.Windows.Forms.SelectionMode]::MultiExtended
 $adRight.Controls.Add($adMemberList)
 
 # ---------------- CACHES / SETTINGS ----------------
@@ -588,6 +591,60 @@ $script:allGroupsCache = @{}
 $script:allADGroupsLookup = @{}
 $script:currentGroupList = @()
 $script:MaxNestingDepth = 5
+
+# ---------------- SELECT AND COPY SUPPORT ----------------
+function Copy-SelectedListItems {
+    param([System.Windows.Forms.ListBox]$List)
+    $selected = @($List.SelectedItems | ForEach-Object { [string]$_ })
+    if ($selected.Count -eq 0) { return $false }
+    try {
+        [System.Windows.Forms.Clipboard]::SetText(($selected -join "`r`n"))
+        Set-Status "Copied $($selected.Count) selected line(s) to clipboard."
+        return $true
+    }
+    catch {
+        Set-Status "Clipboard error: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Enable-ListCopy {
+    param([System.Windows.Forms.ListBox]$List)
+    $List.Add_KeyDown({
+        if ($_.Control -and $_.KeyCode -eq [System.Windows.Forms.Keys]::C) {
+            if (Copy-SelectedListItems -List $this) { $_.SuppressKeyPress = $true }
+        }
+    }.GetNewClosure())
+}
+
+Enable-ListCopy -List $memberList
+Enable-ListCopy -List $groupList
+Enable-ListCopy -List $adMemberList
+
+$grid.Add_KeyDown({
+    if ($_.Control -and $_.KeyCode -eq [System.Windows.Forms.Keys]::C -and $grid.GetCellCount([System.Windows.Forms.DataGridViewElementStates]::Selected) -gt 0) {
+        try {
+            $grid.ClipboardCopyMode = [System.Windows.Forms.DataGridViewClipboardCopyMode]::EnableAlwaysIncludeHeaderText
+            $data = $grid.GetClipboardContent()
+            if ($data) {
+                [System.Windows.Forms.Clipboard]::SetDataObject($data, $true)
+                Set-Status "Copied selected permission cell(s) to clipboard."
+            }
+        }
+        catch { Set-Status "Clipboard error: $($_.Exception.Message)" }
+    }
+})
+
+$tree.Add_KeyDown({
+    if ($_.Control -and $_.KeyCode -eq [System.Windows.Forms.Keys]::C -and $tree.SelectedNode) {
+        try {
+            [System.Windows.Forms.Clipboard]::SetText([string]$tree.SelectedNode.Tag)
+            Set-Status "Copied selected DFS folder path to clipboard."
+            $_.SuppressKeyPress = $true
+        }
+        catch { Set-Status "Clipboard error: $($_.Exception.Message)" }
+    }
+})
 
 # ---------------- AD / GROUP FUNCTIONS ----------------
 function Find-ADGroup {
