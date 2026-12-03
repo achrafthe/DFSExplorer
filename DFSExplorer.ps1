@@ -121,6 +121,46 @@ $script:ThemePalettes = @{
         Warning = [System.Drawing.Color]::FromArgb(240,184,74); Danger = [System.Drawing.Color]::FromArgb(187,75,53)
         Border = [System.Drawing.Color]::FromArgb(112,79,48)
     }
+    "Tokyo Neon" = @{
+        Form = [System.Drawing.Color]::FromArgb(20,17,35); Panel = [System.Drawing.Color]::FromArgb(34,25,54)
+        Surface = [System.Drawing.Color]::FromArgb(49,34,75); Input = [System.Drawing.Color]::FromArgb(14,12,27)
+        Text = [System.Drawing.Color]::FromArgb(248,239,255); Muted = [System.Drawing.Color]::FromArgb(185,160,207)
+        Accent = [System.Drawing.Color]::FromArgb(255,74,166); Accent2 = [System.Drawing.Color]::FromArgb(47,220,220)
+        Warning = [System.Drawing.Color]::FromArgb(255,190,75); Danger = [System.Drawing.Color]::FromArgb(230,65,95)
+        Border = [System.Drawing.Color]::FromArgb(89,58,116)
+    }
+    "Retro Arcade" = @{
+        Form = [System.Drawing.Color]::FromArgb(25,22,48); Panel = [System.Drawing.Color]::FromArgb(37,31,70)
+        Surface = [System.Drawing.Color]::FromArgb(55,44,95); Input = [System.Drawing.Color]::FromArgb(16,14,36)
+        Text = [System.Drawing.Color]::FromArgb(245,241,255); Muted = [System.Drawing.Color]::FromArgb(174,164,211)
+        Accent = [System.Drawing.Color]::FromArgb(255,92,92); Accent2 = [System.Drawing.Color]::FromArgb(75,220,170)
+        Warning = [System.Drawing.Color]::FromArgb(255,205,75); Danger = [System.Drawing.Color]::FromArgb(222,70,100)
+        Border = [System.Drawing.Color]::FromArgb(78,67,128)
+    }
+    "Arctic Glass" = @{
+        Form = [System.Drawing.Color]::FromArgb(229,240,247); Panel = [System.Drawing.Color]::FromArgb(208,228,239)
+        Surface = [System.Drawing.Color]::FromArgb(190,216,231); Input = [System.Drawing.Color]::FromArgb(248,252,255)
+        Text = [System.Drawing.Color]::FromArgb(24,48,65); Muted = [System.Drawing.Color]::FromArgb(83,115,134)
+        Accent = [System.Drawing.Color]::FromArgb(0,126,167); Accent2 = [System.Drawing.Color]::FromArgb(0,145,126)
+        Warning = [System.Drawing.Color]::FromArgb(181,119,32); Danger = [System.Drawing.Color]::FromArgb(177,62,75)
+        Border = [System.Drawing.Color]::FromArgb(151,190,210)
+    }
+    "Crimson Ops" = @{
+        Form = [System.Drawing.Color]::FromArgb(29,20,25); Panel = [System.Drawing.Color]::FromArgb(45,28,36)
+        Surface = [System.Drawing.Color]::FromArgb(65,37,47); Input = [System.Drawing.Color]::FromArgb(19,13,17)
+        Text = [System.Drawing.Color]::FromArgb(250,235,238); Muted = [System.Drawing.Color]::FromArgb(190,151,160)
+        Accent = [System.Drawing.Color]::FromArgb(220,65,91); Accent2 = [System.Drawing.Color]::FromArgb(204,139,74)
+        Warning = [System.Drawing.Color]::FromArgb(232,170,76); Danger = [System.Drawing.Color]::FromArgb(240,75,85)
+        Border = [System.Drawing.Color]::FromArgb(96,57,69)
+    }
+    "Ocean Depths" = @{
+        Form = [System.Drawing.Color]::FromArgb(12,28,42); Panel = [System.Drawing.Color]::FromArgb(18,43,61)
+        Surface = [System.Drawing.Color]::FromArgb(27,61,82); Input = [System.Drawing.Color]::FromArgb(7,20,32)
+        Text = [System.Drawing.Color]::FromArgb(225,243,250); Muted = [System.Drawing.Color]::FromArgb(137,177,194)
+        Accent = [System.Drawing.Color]::FromArgb(46,170,210); Accent2 = [System.Drawing.Color]::FromArgb(48,190,158)
+        Warning = [System.Drawing.Color]::FromArgb(231,174,83); Danger = [System.Drawing.Color]::FromArgb(204,81,91)
+        Border = [System.Drawing.Color]::FromArgb(43,89,111)
+    }
 }
 
 function Get-IdentityCategory {
@@ -316,7 +356,7 @@ $themePicker.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
 $themePicker.Size = New-Object System.Drawing.Size(150, 28)
 $themePicker.Location = New-Object System.Drawing.Point(1110, 18)
 $themePicker.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Right
-[void]$themePicker.Items.AddRange(@("Midnight", "DFDS Blue", "Emerald", "Gotham Noir", "Wakanda Violet", "Matrix Terminal", "Arrakis Spice"))
+[void]$themePicker.Items.AddRange(@("Midnight", "DFDS Blue", "Emerald", "Gotham Noir", "Wakanda Violet", "Matrix Terminal", "Arrakis Spice", "Tokyo Neon", "Retro Arcade", "Arctic Glass", "Crimson Ops", "Ocean Depths"))
 $themePicker.SelectedItem = "Midnight"
 $header.Controls.Add($themePicker)
 
