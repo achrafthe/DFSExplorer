@@ -62,6 +62,92 @@ function Escape-LdapFilterValue {
     return $Value.Replace('\', '\5c').Replace('*', '\2a').Replace('(', '\28').Replace(')', '\29').Replace([string][char]0, '\00')
 }
 
+
+# ---------------- LIVE THEMES ----------------
+$script:ThemePalettes = @{
+    "Midnight" = @{
+        Form = [System.Drawing.Color]::FromArgb(24,27,33); Panel = [System.Drawing.Color]::FromArgb(31,35,43)
+        Surface = [System.Drawing.Color]::FromArgb(39,44,54); Input = [System.Drawing.Color]::FromArgb(23,26,32)
+        Text = [System.Drawing.Color]::FromArgb(235,238,243); Muted = [System.Drawing.Color]::FromArgb(154,164,178)
+        Accent = [System.Drawing.Color]::FromArgb(45,130,230); Accent2 = [System.Drawing.Color]::FromArgb(37,169,130)
+        Warning = [System.Drawing.Color]::FromArgb(221,145,55); Danger = [System.Drawing.Color]::FromArgb(190,65,72)
+        Border = [System.Drawing.Color]::FromArgb(58,65,77)
+    }
+    "DFDS Blue" = @{
+        Form = [System.Drawing.Color]::FromArgb(239,245,251); Panel = [System.Drawing.Color]::FromArgb(218,232,246)
+        Surface = [System.Drawing.Color]::FromArgb(196,218,239); Input = [System.Drawing.Color]::White
+        Text = [System.Drawing.Color]::FromArgb(22,48,76); Muted = [System.Drawing.Color]::FromArgb(83,111,139)
+        Accent = [System.Drawing.Color]::FromArgb(0,91,170); Accent2 = [System.Drawing.Color]::FromArgb(0,132,112)
+        Warning = [System.Drawing.Color]::FromArgb(190,119,25); Danger = [System.Drawing.Color]::FromArgb(174,52,62)
+        Border = [System.Drawing.Color]::FromArgb(166,190,214)
+    }
+    "Emerald" = @{
+        Form = [System.Drawing.Color]::FromArgb(22,35,34); Panel = [System.Drawing.Color]::FromArgb(29,49,46)
+        Surface = [System.Drawing.Color]::FromArgb(39,64,59); Input = [System.Drawing.Color]::FromArgb(17,29,28)
+        Text = [System.Drawing.Color]::FromArgb(231,245,239); Muted = [System.Drawing.Color]::FromArgb(151,181,169)
+        Accent = [System.Drawing.Color]::FromArgb(37,164,125); Accent2 = [System.Drawing.Color]::FromArgb(75,190,145)
+        Warning = [System.Drawing.Color]::FromArgb(218,160,67); Danger = [System.Drawing.Color]::FromArgb(190,75,80)
+        Border = [System.Drawing.Color]::FromArgb(58,88,79)
+    }
+}
+
+function Set-ExplorerTheme {
+    param([string]$Name)
+    if (-not $script:ThemePalettes.ContainsKey($Name)) { return }
+    $script:Colors = $script:ThemePalettes[$Name]
+    $form.BackColor = $script:Colors.Form
+    $form.ForeColor = $script:Colors.Text
+    $form.SuspendLayout()
+    $queue = New-Object 'System.Collections.Generic.Queue[System.Windows.Forms.Control]'
+    foreach ($control in $form.Controls) { $queue.Enqueue($control) }
+    while ($queue.Count -gt 0) {
+        $control = $queue.Dequeue()
+        foreach ($child in $control.Controls) { $queue.Enqueue($child) }
+        if ($control -is [System.Windows.Forms.TabPage] -or $control -is [System.Windows.Forms.Panel]) {
+            $control.BackColor = $script:Colors.Form
+        }
+        elseif ($control -eq $header) { $control.BackColor = $script:Colors.Panel }
+        elseif ($control -is [System.Windows.Forms.TextBox] -or $control -is [System.Windows.Forms.ListBox] -or $control -is [System.Windows.Forms.TreeView]) {
+            $control.BackColor = $script:Colors.Input; $control.ForeColor = $script:Colors.Text
+        }
+        elseif ($control -is [System.Windows.Forms.DataGridView]) {
+            $control.BackgroundColor = $script:Colors.Input
+            $control.GridColor = $script:Colors.Border
+            $control.ColumnHeadersDefaultCellStyle.BackColor = $script:Colors.Surface
+            $control.ColumnHeadersDefaultCellStyle.ForeColor = $script:Colors.Text
+            $control.DefaultCellStyle.BackColor = $script:Colors.Input
+            $control.DefaultCellStyle.ForeColor = $script:Colors.Text
+            $control.DefaultCellStyle.SelectionBackColor = $script:Colors.Accent
+            $control.DefaultCellStyle.SelectionForeColor = [System.Drawing.Color]::White
+        }
+        elseif ($control -is [System.Windows.Forms.Button]) {
+            $control.ForeColor = [System.Drawing.Color]::White
+            if ($control.Text -match 'Copy|Refresh|Browse|Clear') { $control.BackColor = $script:Colors.Accent2 }
+            elseif ($control.Text -match 'Deep|All P DFS') { $control.BackColor = $script:Colors.Warning }
+            else { $control.BackColor = $script:Colors.Accent }
+        }
+        elseif ($control -is [System.Windows.Forms.Label]) {
+            $control.ForeColor = $script:Colors.Text
+            if ($control.Text -match 'QUICK FILTERS|FOLDER STRUCTURE|MATCHING GROUPS') { $control.ForeColor = $script:Colors.Muted }
+            if ($control.Name -eq 'lblSelectedGroup' -or $control.Name -eq 'lblGroupFullName') { $control.ForeColor = $script:Colors.Accent }
+        }
+        elseif ($control -is [System.Windows.Forms.TabControl]) {
+            $control.BackColor = $script:Colors.Form; $control.ForeColor = $script:Colors.Text
+        }
+    }
+    $header.BackColor = $script:Colors.Panel
+    $statusStrip.BackColor = $script:Colors.Surface
+    $statusStrip.ForeColor = $script:Colors.Text
+    $statusLabel.ForeColor = $script:Colors.Text
+    $titleLabel.ForeColor = $script:Colors.Text
+    $subtitleLabel.ForeColor = $script:Colors.Muted
+    $themeLabel.ForeColor = $script:Colors.Muted
+    $themePicker.BackColor = $script:Colors.Input
+    $themePicker.ForeColor = $script:Colors.Text
+    $form.ResumeLayout($true)
+    $form.Refresh()
+}
+
 # ---------------- MAIN FORM ----------------
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "DFS Permissions Explorer"
@@ -95,6 +181,24 @@ $subtitleLabel.Location = New-Object System.Drawing.Point(22, 40)
 $subtitleLabel.Size = New-Object System.Drawing.Size(650, 18)
 $subtitleLabel.ForeColor = $script:Colors.Muted
 $header.Controls.Add($subtitleLabel)
+
+$themeLabel = New-Object System.Windows.Forms.Label
+$themeLabel.Text = "THEME"
+$themeLabel.Size = New-Object System.Drawing.Size(55, 22)
+$themeLabel.Location = New-Object System.Drawing.Point(1050, 22)
+$themeLabel.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Right
+$themeLabel.ForeColor = $script:Colors.Muted
+$header.Controls.Add($themeLabel)
+
+$themePicker = New-Object System.Windows.Forms.ComboBox
+$themePicker.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
+$themePicker.Size = New-Object System.Drawing.Size(150, 28)
+$themePicker.Location = New-Object System.Drawing.Point(1110, 18)
+$themePicker.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Right
+[void]$themePicker.Items.AddRange(@("Midnight", "DFDS Blue", "Emerald"))
+$themePicker.SelectedItem = "Midnight"
+$header.Controls.Add($themePicker)
+
 
 # Status bar
 $statusStrip = New-Object System.Windows.Forms.StatusStrip
@@ -136,6 +240,8 @@ $dfsLeft = New-Object System.Windows.Forms.Panel
 $dfsLeft.Dock = [System.Windows.Forms.DockStyle]::Fill
 $dfsLeft.BackColor = $script:Colors.Form
 $dfsLeft.Padding = New-Object System.Windows.Forms.Padding(12)
+$dfsLeft.AutoScroll = $true
+$dfsLeft.AutoScrollMinSize = New-Object System.Drawing.Size(0, 850)
 $dfsSplit.Panel1.Controls.Add($dfsLeft)
 
 $dfsPathLabel = New-Object System.Windows.Forms.Label
@@ -289,6 +395,8 @@ $adLeft = New-Object System.Windows.Forms.Panel
 $adLeft.Dock = [System.Windows.Forms.DockStyle]::Fill
 $adLeft.BackColor = $script:Colors.Form
 $adLeft.Padding = New-Object System.Windows.Forms.Padding(12)
+$adLeft.AutoScroll = $true
+$adLeft.AutoScrollMinSize = New-Object System.Drawing.Size(0, 850)
 $adSplit.Panel1.Controls.Add($adLeft)
 
 $searchTitle = New-Object System.Windows.Forms.Label
@@ -1191,6 +1299,10 @@ $txtDfsPath.Add_KeyDown({
     }
 })
 
+$themePicker.Add_SelectedIndexChanged({
+    if ($themePicker.SelectedItem) { Set-ExplorerTheme -Name ([string]$themePicker.SelectedItem) }
+})
+
 $form.Add_Shown({
     $dfsSplit.SplitterDistance = [Math]::Max(300, [Math]::Min(420, [int]($form.ClientSize.Width * 0.28)))
     $adSplit.SplitterDistance = [Math]::Max(360, [Math]::Min(510, [int]($form.ClientSize.Width * 0.35)))
@@ -1201,4 +1313,5 @@ $form.Add_FormClosed({
 })
 
 # ---------------- RUN ----------------
+Set-ExplorerTheme -Name 'Midnight'
 [void]$form.ShowDialog()
