@@ -311,7 +311,6 @@ $dfsRight.Controls.Add($permTitle)
 $btnCopyFullReport = New-UiButton -Text "Copy Full Report" -BackColor $script:Colors.Accent2 -Width 145 -Height 30
 $btnCopyFullReport.Location = New-Object System.Drawing.Point(0, 8)
 $btnCopyFullReport.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Right
-$btnCopyFullReport.ToolTipText = "Copy current DFS permissions, loaded AD security groups and cached nested members"
 $dfsRight.Controls.Add($btnCopyFullReport)
 
 $permHint = New-Object System.Windows.Forms.Label
@@ -1407,6 +1406,7 @@ function Update-ResponsiveLayout {
     $rightHeight = $dfsSplit.Panel2.ClientSize.Height
     if ($rightWidth -gt 0 -and $rightHeight -gt 0) {
         $contentWidth = [Math]::Max(250, $rightWidth - 24)
+        $btnCopyFullReport.Location = New-Object System.Drawing.Point([Math]::Max(410, $rightWidth - 157), 8)
         $grid.Width = $contentWidth
         $grid.Height = [Math]::Max(170, [int]($rightHeight * 0.43))
         $membersTop = $grid.Bottom + 18
