@@ -123,20 +123,88 @@ $script:ThemePalettes = @{
     }
 }
 
-function Test-IsDefaultSecurityIdentity {
+function Get-IdentityCategory {
     param([string]$Identity)
-    if ([string]::IsNullOrWhiteSpace($Identity)) { return $true }
+
+    if ([string]::IsNullOrWhiteSpace($Identity)) { return "Default" }
     $value = $Identity.Trim()
-    if ($value -match '^(BUILTIN\\|NT AUTHORITY\\|NT SERVICE\\|APPLICATION PACKAGE AUTHORITY\\|APPLICATION CONTAINER AUTHORITY\\)') { return $true }
+
+    # Built-in Windows identities and service principals are routine ACL entries.
+    if ($value -match '^(BUILTIN\\|NT AUTHORITY\\|NT SERVICE\\|APPLICATION PACKAGE AUTHORITY\\|APPLICATION CONTAINER AUTHORITY\\)') {
+        return "Default"
+    }
     $wellKnown = @(
         'Everyone','CREATOR OWNER','CREATOR GROUP','OWNER RIGHTS',
         'Authenticated Users','INTERACTIVE','NETWORK','LOCAL SERVICE',
         'LOCAL SYSTEM','SYSTEM','ANONYMOUS LOGON','ALL APPLICATION PACKAGES',
         'ALL RESTRICTED APPLICATION PACKAGES','SELF'
     )
-    if ($wellKnown -contains $value) { return $true }
-    if ($value -match '^S-1-') { return $true }
-    return $false
+    if ($wellKnown -contains $value) { return "Default" }
+
+    # A SID in this format is not a built-in identity; it may be an unresolved
+    # domain user/group (deleted object, unavailable DC, or lookup failure).
+    if ($value -match '^S-1-5-21-') { return "Unresolved" }
+
+    $name = $value
+    if ($value.Contains('\')) { $name = ($value -split '\\', 2)[1] }
+
+    # Common DFDS and Windows file-share group naming conventions.
+    if ($name -match '^(?i:P DFS_|G_L(?:[_-]|$)|G_[A-Z0-9]|G-[A-Z0-9])' -or
+        $name -match '(?i)(^|[_ -])(group|admins?|file.?share|security)([_ -]|$)' -or
+        $name -match '(?i)_ug_sec_') {
+        return "Group"
+    }
+
+    # Named domain accounts and service accounts are useful to identify,
+    # but are not automatically assumed to be security groups.
+    if ($value.Contains('\')) { return "Account" }
+    return "Other"
+}
+
+function Test-IsDefaultSecurityIdentity {
+    param([string]$Identity)
+    return ((Get-IdentityCategory -Identity $Identity) -eq "Default")
+}
+
+function Set-PermissionRowStyle {
+    param([System.Windows.Forms.DataGridViewRow]$Row)
+
+    $identity = [string]$Row.Cells[0].Value
+    $access = [string]$Row.Cells[2].Value
+    $inherited = ([string]$Row.Cells[3].Value -eq "True")
+    $category = Get-IdentityCategory -Identity $identity
+
+    # Start with a quiet neutral style for standard Windows ACL entries.
+    $Row.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(43, 49, 60)
+    $Row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(205, 213, 224)
+    $Row.DefaultCellStyle.Font = $script:FontUI
+
+    switch ($category) {
+        "Group" {
+            $Row.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(39, 76, 94)
+            $Row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(180, 231, 255)
+            $Row.DefaultCellStyle.Font = $script:FontBold
+        }
+        "Account" {
+            $Row.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(66, 52, 83)
+            $Row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(222, 198, 255)
+        }
+        "Unresolved" {
+            $Row.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(88, 64, 34)
+            $Row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(255, 218, 145)
+            $Row.DefaultCellStyle.Font = $script:FontBold
+        }
+        "Other" {
+            $Row.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(55, 65, 76)
+            $Row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(220, 226, 234)
+        }
+    }
+
+    # Deny rules always take priority over identity category.
+    if ($access -eq "Deny") {
+        $Row.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(91, 39, 46)
+        $Row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(255, 205, 210)
+    }
 }
 
 function Set-ExplorerTheme {
@@ -193,20 +261,9 @@ function Set-ExplorerTheme {
     $themePicker.BackColor = $script:Colors.Input
     $themePicker.ForeColor = $script:Colors.Text
 
-    # Reapply custom-group emphasis after a live theme switch.
+    # Reapply semantic identity colors after every live theme switch.
     foreach ($row in $grid.Rows) {
-        if ($row.IsNewRow) { continue }
-        $identity = [string]$row.Cells[0].Value
-        if (-not (Test-IsDefaultSecurityIdentity -Identity $identity)) {
-            $row.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(55, 83, 101)
-            $row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(170, 231, 255)
-            $row.DefaultCellStyle.Font = $script:FontBold
-        }
-        if ($identity -like "*P DFS_*") {
-            $row.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(83, 70, 34)
-            $row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(255, 220, 125)
-            $row.DefaultCellStyle.Font = $script:FontBold
-        }
+        if (-not $row.IsNewRow) { Set-PermissionRowStyle -Row $row }
     }
     $form.ResumeLayout($true)
     $form.Refresh()
@@ -1281,27 +1338,7 @@ function Load-Permissions {
             )
             $grid.Rows[$rowIndex].Tag = $identity
 
-            if ($access.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Deny) {
-                $grid.Rows[$rowIndex].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(91, 39, 46)
-            }
-            elseif ($access.IsInherited) {
-                $grid.Rows[$rowIndex].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(43, 51, 64)
-            }
-            else {
-                $grid.Rows[$rowIndex].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(37, 69, 61)
-            }
-
-            if (-not (Test-IsDefaultSecurityIdentity -Identity $identity)) {
-                $grid.Rows[$rowIndex].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(55, 83, 101)
-                $grid.Rows[$rowIndex].DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(170, 231, 255)
-                $grid.Rows[$rowIndex].DefaultCellStyle.Font = $script:FontBold
-            }
-
-            if ($identity -like "*P DFS_*") {
-                $grid.Rows[$rowIndex].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(83, 70, 34)
-                $grid.Rows[$rowIndex].DefaultCellStyle.Font = $script:FontBold
-                $grid.Rows[$rowIndex].DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(255, 220, 125)
-            }
+            Set-PermissionRowStyle -Row $grid.Rows[$rowIndex]
         }
 
         $grid.ClearSelection()
