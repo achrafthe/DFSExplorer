@@ -308,6 +308,12 @@ $permTitle.Font = $script:FontBold
 $permTitle.ForeColor = $script:Colors.Text
 $dfsRight.Controls.Add($permTitle)
 
+$btnCopyFullReport = New-UiButton -Text "Copy Full Report" -BackColor $script:Colors.Accent2 -Width 145 -Height 30
+$btnCopyFullReport.Location = New-Object System.Drawing.Point(0, 8)
+$btnCopyFullReport.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Right
+$btnCopyFullReport.ToolTipText = "Copy current DFS permissions, loaded AD security groups and cached nested members"
+$dfsRight.Controls.Add($btnCopyFullReport)
+
 $permHint = New-Object System.Windows.Forms.Label
 $permHint.Text = "Select an entry to resolve its group members, including nested groups."
 $permHint.Location = New-Object System.Drawing.Point(12, 35)
@@ -802,6 +808,73 @@ function Copy-GroupsToClipboard {
     }
 }
 
+function Copy-FullExplorerReport {
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add("DFS PERMISSIONS EXPLORER — FULL REPORT")
+    $lines.Add("Generated: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')")
+    $lines.Add("")
+
+    $dfsPath = [string]$txtDfsPath.Text
+    $lines.Add("============================================================")
+    $lines.Add("DFS LOCATION AND NTFS PERMISSIONS")
+    $lines.Add("============================================================")
+    $lines.Add("Path: $dfsPath")
+    $lines.Add("Permission entries: $($grid.Rows.Count)")
+    $lines.Add("")
+
+    if ($grid.Rows.Count -gt 0) {
+        foreach ($row in $grid.Rows) {
+            if ($row.IsNewRow) { continue }
+            $identity = [string]$row.Cells[0].Value
+            $rights = [string]$row.Cells[1].Value
+            $access = [string]$row.Cells[2].Value
+            $inherited = [string]$row.Cells[3].Value
+            $lines.Add("Identity: $identity")
+            $lines.Add("  Rights: $rights")
+            $lines.Add("  Access: $access")
+            $lines.Add("  Inherited: $inherited")
+            if ($identity -and $script:groupMembersCache.ContainsKey($identity)) {
+                $lines.Add("  Resolved members (cached):")
+                foreach ($member in $script:groupMembersCache[$identity]) {
+                    $lines.Add("    $member")
+                }
+            }
+            $lines.Add("")
+        }
+    }
+    else {
+        $lines.Add("(No DFS permission entries are currently loaded.)")
+        $lines.Add("")
+    }
+
+    $lines.Add("============================================================")
+    $lines.Add("ACTIVE DIRECTORY SECURITY GROUPS")
+    $lines.Add("============================================================")
+    $lines.Add("Groups included: $($script:currentGroupList.Count)")
+    $lines.Add("Note: includes the groups currently loaded in the AD Group Search tab.")
+    $lines.Add("Use 'Load All P DFS_ Groups' before copying if you need the complete P DFS_ group list.")
+    $lines.Add("")
+
+    foreach ($group in @($script:currentGroupList | Sort-Object Name)) {
+        $lines.Add("Group: $($group.Name)")
+        if ($group.SamAccountName) { $lines.Add("  SamAccountName: $($group.SamAccountName)") }
+        if ($group.DistinguishedName) { $lines.Add("  Distinguished Name: $($group.DistinguishedName)") }
+        $lines.Add("  DFS Path: $(Get-DecodedPath -GroupName $group.Name)")
+        $lines.Add("  Permission: $(Get-PermissionLevel -GroupName $group.Name)")
+        if ($group.Description) { $lines.Add("  Description: $($group.Description)") }
+        $lines.Add("")
+    }
+
+    $report = $lines -join "`r`n"
+    try {
+        [System.Windows.Forms.Clipboard]::SetText($report)
+        Set-Status "Copied full report: $($grid.Rows.Count) permission row(s), $($script:currentGroupList.Count) loaded AD group(s)."
+    }
+    catch {
+        Set-Status "Could not copy report: $($_.Exception.Message)"
+    }
+}
+
 function Set-GroupList {
     param([object[]]$Groups)
 
@@ -1212,6 +1285,8 @@ $grid.Add_CellClick({
         if ($identity) { Show-GroupMembersForIdentity -Identity ([string]$identity) }
     }
 })
+
+$btnCopyFullReport.Add_Click({ Copy-FullExplorerReport })
 
 $btnSearch.Add_Click({ Search-ADGroups -SearchTerm $txtADSearch.Text -Deep $false })
 $btnDeepSearch.Add_Click({ Search-ADGroups -SearchTerm $txtADSearch.Text -Deep $true })
