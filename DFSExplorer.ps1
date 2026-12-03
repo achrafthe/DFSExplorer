@@ -240,8 +240,7 @@ $dfsLeft = New-Object System.Windows.Forms.Panel
 $dfsLeft.Dock = [System.Windows.Forms.DockStyle]::Fill
 $dfsLeft.BackColor = $script:Colors.Form
 $dfsLeft.Padding = New-Object System.Windows.Forms.Padding(12)
-$dfsLeft.AutoScroll = $true
-$dfsLeft.AutoScrollMinSize = New-Object System.Drawing.Size(0, 850)
+$dfsLeft.AutoScroll = $false
 $dfsSplit.Panel1.Controls.Add($dfsLeft)
 
 $dfsPathLabel = New-Object System.Windows.Forms.Label
@@ -348,6 +347,10 @@ $grid.Columns[2].Name = "Access"
 $grid.Columns[2].FillWeight = 55
 $grid.Columns[3].Name = "Inherited"
 $grid.Columns[3].FillWeight = 55
+$grid.Columns[0].MinimumWidth = 170
+$grid.Columns[1].MinimumWidth = 150
+$grid.Columns[2].MinimumWidth = 75
+$grid.Columns[3].MinimumWidth = 85
 $dfsRight.Controls.Add($grid)
 
 $membersTitle = New-Object System.Windows.Forms.Label
@@ -1101,6 +1104,8 @@ function Load-Permissions {
             }
         }
 
+        $grid.ClearSelection()
+        $grid.CurrentCell = $null
         Set-Status "Loaded $($acl.Access.Count) permission entr$(if ($acl.Access.Count -eq 1) {'y'} else {'ies'}) for $Path."
     }
     catch {
@@ -1303,10 +1308,61 @@ $themePicker.Add_SelectedIndexChanged({
     if ($themePicker.SelectedItem) { Set-ExplorerTheme -Name ([string]$themePicker.SelectedItem) }
 })
 
+function Update-ResponsiveLayout {
+    if (-not $form.IsHandleCreated) { return }
+
+    # Keep the DFS tree wide and leave enough room for the permissions grid.
+    $dfsWidth = $tabDFS.ClientSize.Width
+    if ($dfsWidth -gt 0) {
+        $target = [int]($dfsWidth * 0.42)
+        $target = [Math]::Max($dfsSplit.Panel1MinSize, [Math]::Min($target, $dfsWidth - $dfsSplit.Panel2MinSize - $dfsSplit.SplitterWidth))
+        if ($target -gt 0 -and $dfsSplit.SplitterDistance -ne $target) { $dfsSplit.SplitterDistance = $target }
+    }
+
+    $leftWidth = $dfsSplit.Panel1.ClientSize.Width
+    $leftHeight = $dfsSplit.Panel1.ClientSize.Height
+    if ($leftWidth -gt 0) {
+        $txtDfsPath.Width = [Math]::Max(120, $leftWidth - 112)
+        $btnLoadDfs.Location = New-Object System.Drawing.Point(($leftWidth - 88), 38)
+        $tree.Width = [Math]::Max(180, $leftWidth - 24)
+        $tree.Height = [Math]::Max(220, $leftHeight - 174)
+    }
+
+    $rightWidth = $dfsSplit.Panel2.ClientSize.Width
+    $rightHeight = $dfsSplit.Panel2.ClientSize.Height
+    if ($rightWidth -gt 0 -and $rightHeight -gt 0) {
+        $contentWidth = [Math]::Max(250, $rightWidth - 24)
+        $grid.Width = $contentWidth
+        $grid.Height = [Math]::Max(170, [int]($rightHeight * 0.43))
+        $membersTop = $grid.Bottom + 18
+        $membersTitle.Top = $membersTop
+        $lblSelectedGroup.Top = $membersTop + 25
+        $memberList.Top = $membersTop + 52
+        $memberList.Width = $contentWidth
+        $memberList.Height = [Math]::Max(100, $rightHeight - $memberList.Top - 12)
+        $permHint.Width = $contentWidth
+    }
+
+    $adWidth = $tabAD.ClientSize.Width
+    if ($adWidth -gt 0) {
+        $adTarget = [int]($adWidth * 0.40)
+        $adTarget = [Math]::Max($adSplit.Panel1MinSize, [Math]::Min($adTarget, $adWidth - $adSplit.Panel2MinSize - $adSplit.SplitterWidth))
+        if ($adTarget -gt 0 -and $adSplit.SplitterDistance -ne $adTarget) { $adSplit.SplitterDistance = $adTarget }
+    }
+}
+
 $form.Add_Shown({
-    $dfsSplit.SplitterDistance = [Math]::Max(300, [Math]::Min(420, [int]($form.ClientSize.Width * 0.28)))
-    $adSplit.SplitterDistance = [Math]::Max(360, [Math]::Min(510, [int]($form.ClientSize.Width * 0.35)))
+    Update-ResponsiveLayout
 })
+
+$form.Add_SizeChanged({
+    if ($form.WindowState -ne [System.Windows.Forms.FormWindowState]::Minimized) {
+        Update-ResponsiveLayout
+    }
+})
+
+$dfsSplit.Add_SizeChanged({ Update-ResponsiveLayout })
+$adSplit.Add_SizeChanged({ Update-ResponsiveLayout })
 
 $form.Add_FormClosed({
     $form.Dispose()
