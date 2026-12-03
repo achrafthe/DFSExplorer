@@ -89,6 +89,54 @@ $script:ThemePalettes = @{
         Warning = [System.Drawing.Color]::FromArgb(218,160,67); Danger = [System.Drawing.Color]::FromArgb(190,75,80)
         Border = [System.Drawing.Color]::FromArgb(58,88,79)
     }
+    "Gotham Noir" = @{
+        Form = [System.Drawing.Color]::FromArgb(19,24,34); Panel = [System.Drawing.Color]::FromArgb(27,35,49)
+        Surface = [System.Drawing.Color]::FromArgb(39,49,66); Input = [System.Drawing.Color]::FromArgb(14,19,28)
+        Text = [System.Drawing.Color]::FromArgb(232,239,249); Muted = [System.Drawing.Color]::FromArgb(151,169,194)
+        Accent = [System.Drawing.Color]::FromArgb(245,190,66); Accent2 = [System.Drawing.Color]::FromArgb(63,151,220)
+        Warning = [System.Drawing.Color]::FromArgb(245,190,66); Danger = [System.Drawing.Color]::FromArgb(194,66,78)
+        Border = [System.Drawing.Color]::FromArgb(61,76,99)
+    }
+    "Wakanda Violet" = @{
+        Form = [System.Drawing.Color]::FromArgb(24,19,38); Panel = [System.Drawing.Color]::FromArgb(38,28,57)
+        Surface = [System.Drawing.Color]::FromArgb(55,39,79); Input = [System.Drawing.Color]::FromArgb(18,14,30)
+        Text = [System.Drawing.Color]::FromArgb(244,235,255); Muted = [System.Drawing.Color]::FromArgb(181,160,207)
+        Accent = [System.Drawing.Color]::FromArgb(171,111,235); Accent2 = [System.Drawing.Color]::FromArgb(48,190,180)
+        Warning = [System.Drawing.Color]::FromArgb(231,176,74); Danger = [System.Drawing.Color]::FromArgb(203,76,106)
+        Border = [System.Drawing.Color]::FromArgb(82,62,111)
+    }
+    "Matrix Terminal" = @{
+        Form = [System.Drawing.Color]::FromArgb(8,18,13); Panel = [System.Drawing.Color]::FromArgb(12,30,20)
+        Surface = [System.Drawing.Color]::FromArgb(17,45,29); Input = [System.Drawing.Color]::FromArgb(4,12,8)
+        Text = [System.Drawing.Color]::FromArgb(205,255,218); Muted = [System.Drawing.Color]::FromArgb(111,183,133)
+        Accent = [System.Drawing.Color]::FromArgb(55,220,105); Accent2 = [System.Drawing.Color]::FromArgb(30,170,115)
+        Warning = [System.Drawing.Color]::FromArgb(210,190,70); Danger = [System.Drawing.Color]::FromArgb(190,70,75)
+        Border = [System.Drawing.Color]::FromArgb(35,92,55)
+    }
+    "Arrakis Spice" = @{
+        Form = [System.Drawing.Color]::FromArgb(39,29,22); Panel = [System.Drawing.Color]::FromArgb(55,41,29)
+        Surface = [System.Drawing.Color]::FromArgb(75,54,36); Input = [System.Drawing.Color]::FromArgb(28,21,16)
+        Text = [System.Drawing.Color]::FromArgb(250,237,214); Muted = [System.Drawing.Color]::FromArgb(197,166,127)
+        Accent = [System.Drawing.Color]::FromArgb(219,139,55); Accent2 = [System.Drawing.Color]::FromArgb(81,157,160)
+        Warning = [System.Drawing.Color]::FromArgb(240,184,74); Danger = [System.Drawing.Color]::FromArgb(187,75,53)
+        Border = [System.Drawing.Color]::FromArgb(112,79,48)
+    }
+}
+
+function Test-IsDefaultSecurityIdentity {
+    param([string]$Identity)
+    if ([string]::IsNullOrWhiteSpace($Identity)) { return $true }
+    $value = $Identity.Trim()
+    if ($value -match '^(BUILTIN\\|NT AUTHORITY\\|NT SERVICE\\|APPLICATION PACKAGE AUTHORITY\\|APPLICATION CONTAINER AUTHORITY\\)') { return $true }
+    $wellKnown = @(
+        'Everyone','CREATOR OWNER','CREATOR GROUP','OWNER RIGHTS',
+        'Authenticated Users','INTERACTIVE','NETWORK','LOCAL SERVICE',
+        'LOCAL SYSTEM','SYSTEM','ANONYMOUS LOGON','ALL APPLICATION PACKAGES',
+        'ALL RESTRICTED APPLICATION PACKAGES','SELF'
+    )
+    if ($wellKnown -contains $value) { return $true }
+    if ($value -match '^S-1-') { return $true }
+    return $false
 }
 
 function Set-ExplorerTheme {
@@ -144,6 +192,22 @@ function Set-ExplorerTheme {
     $themeLabel.ForeColor = $script:Colors.Muted
     $themePicker.BackColor = $script:Colors.Input
     $themePicker.ForeColor = $script:Colors.Text
+
+    # Reapply custom-group emphasis after a live theme switch.
+    foreach ($row in $grid.Rows) {
+        if ($row.IsNewRow) { continue }
+        $identity = [string]$row.Cells[0].Value
+        if (-not (Test-IsDefaultSecurityIdentity -Identity $identity)) {
+            $row.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(55, 83, 101)
+            $row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(170, 231, 255)
+            $row.DefaultCellStyle.Font = $script:FontBold
+        }
+        if ($identity -like "*P DFS_*") {
+            $row.DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(83, 70, 34)
+            $row.DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(255, 220, 125)
+            $row.DefaultCellStyle.Font = $script:FontBold
+        }
+    }
     $form.ResumeLayout($true)
     $form.Refresh()
 }
@@ -195,7 +259,7 @@ $themePicker.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
 $themePicker.Size = New-Object System.Drawing.Size(150, 28)
 $themePicker.Location = New-Object System.Drawing.Point(1110, 18)
 $themePicker.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Right
-[void]$themePicker.Items.AddRange(@("Midnight", "DFDS Blue", "Emerald"))
+[void]$themePicker.Items.AddRange(@("Midnight", "DFDS Blue", "Emerald", "Gotham Noir", "Wakanda Violet", "Matrix Terminal", "Arrakis Spice"))
 $themePicker.SelectedItem = "Midnight"
 $header.Controls.Add($themePicker)
 
@@ -1227,9 +1291,16 @@ function Load-Permissions {
                 $grid.Rows[$rowIndex].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(37, 69, 61)
             }
 
-            if ($identity -like "*P DFS_*") {
+            if (-not (Test-IsDefaultSecurityIdentity -Identity $identity)) {
+                $grid.Rows[$rowIndex].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(55, 83, 101)
+                $grid.Rows[$rowIndex].DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(170, 231, 255)
                 $grid.Rows[$rowIndex].DefaultCellStyle.Font = $script:FontBold
-                $grid.Rows[$rowIndex].DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(255, 210, 90)
+            }
+
+            if ($identity -like "*P DFS_*") {
+                $grid.Rows[$rowIndex].DefaultCellStyle.BackColor = [System.Drawing.Color]::FromArgb(83, 70, 34)
+                $grid.Rows[$rowIndex].DefaultCellStyle.Font = $script:FontBold
+                $grid.Rows[$rowIndex].DefaultCellStyle.ForeColor = [System.Drawing.Color]::FromArgb(255, 220, 125)
             }
         }
 
